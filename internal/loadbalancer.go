@@ -140,6 +140,9 @@ func (hc *healthChecker) checkHealth() {
 
 	for _, b := range backends {
 		resp, err := http.Get(b.url.String())
+		if err == nil {
+			resp.Body.Close()
+		}
 		if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 400 {
 			b.markHealthy()
 		} else {
