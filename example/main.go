@@ -23,13 +23,13 @@ var shutdownChannel = make([]chan any, n)
 func main() {
 	fmt.Println("Starting backends...")
 
-	for i := range backends {
+	for i := 0; i < n; i++ {
 		startBackend(i)
 	}
 
 	for len(backends) > 0 {
 		fmt.Println("\nHealthy backends:")
-		for i := range n {
+		for i := 0; i < n; i++ {
 			if backend, ok := backends[i]; ok {
 				fmt.Printf("%d: %s\n", i, backend)
 			}
@@ -58,14 +58,16 @@ func main() {
 }
 
 func startBackend(i int) {
+	backendURL := backends[i]
+
 	shutdownChannel[i] = make(chan any)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("Hello, World from backend " + backends[i]))
+		w.Write([]byte("Hello, World from backend " + backendURL))
 	})
 
-	addr := strings.TrimPrefix(backends[i], "http://")
+	addr := strings.TrimPrefix(backendURL, "http://")
 
 	srv := &http.Server{
 		Handler: mux,
