@@ -23,7 +23,23 @@ func main() {
 	flag.StringVar(&rawBackendURLs, "backends", "", "comma-separated list of backend URLs")
 	flag.Parse()
 
-	backendURLs := strings.Split(rawBackendURLs, ",")
+	trimmed := strings.TrimSpace(rawBackendURLs)
+	if trimmed == "" {
+		log.Fatal("no backend URLs provided")
+	}
+
+	parts := strings.Split(trimmed, ",")
+
+	backendURLs := make([]string, 0, len(parts))
+
+	for _, part := range parts {
+		backend := strings.TrimSpace(part)
+		if backend == "" {
+			log.Fatal("invalid backend URL: empty value provided")
+		}
+
+		backendURLs = append(backendURLs, backend)
+	}
 
 	if lb, err = loadbalancer.New(backendURLs); err != nil {
 		log.Fatalf("failed to create load balancer: %v", err)

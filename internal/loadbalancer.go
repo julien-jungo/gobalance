@@ -21,6 +21,10 @@ func New(backendURLs []string) (*LoadBalancer, error) {
 	backends := make([]*backend, len(backendURLs))
 
 	for i, rawURL := range backendURLs {
+		if rawURL == "" {
+			return nil, errors.New("backend URL cannot be empty")
+		}
+
 		url, err := url.Parse(rawURL)
 		if err != nil {
 			return nil, err
