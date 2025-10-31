@@ -37,7 +37,11 @@ func New(backendURLs []string) (*LoadBalancer, error) {
 	reg := &backendRegistry{backends: backends}
 
 	return &LoadBalancer{
-		hc:  &healthChecker{reg},
+		hc: &healthChecker{
+			reg:     reg,
+			client:  &http.Client{},
+			timeout: 2 * time.Second,
+		},
 		reg: reg,
 	}, nil
 }
@@ -114,7 +118,9 @@ func (reg *backendRegistry) snapshot() []*backend {
 }
 
 type healthChecker struct {
-	reg *backendRegistry
+	reg     *backendRegistry
+	client  *http.Client
+	timeout time.Duration
 }
 
 func (hc *healthChecker) start(ctx context.Context) {
@@ -125,24 +131,35 @@ func (hc *healthChecker) start(ctx context.Context) {
 		for {
 			select {
 			case <-timer.C:
-				hc.checkHealth()
+				hc.checkHealth(ctx)
 			case <-ctx.Done():
 				return
 			}
 		}
 	}()
 
-	hc.checkHealth()
+	hc.checkHealth(ctx)
 }
 
-func (hc *healthChecker) checkHealth() {
+func (hc *healthChecker) checkHealth(ctx context.Context) {
 	backends := hc.reg.snapshot()
 
 	for _, b := range backends {
-		resp, err := http.Get(b.url.String())
+		reqCtx, cancel := context.WithTimeout(ctx, hc.timeout)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, b.url.String(), nil)
+		if err != nil {
+			b.markUnhealthy()
+			cancel()
+			continue
+		}
+
+		resp, err := hc.client.Do(req)
+		cancel()
+
 		if err == nil {
 			resp.Body.Close()
 		}
+
 		if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 400 {
 			b.markHealthy()
 		} else {
